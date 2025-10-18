@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Polished Sudoku with Colors</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root{
+            --cell-size:45px;
+            --grid-gap:0;
+        }
+        html,body { height:100%; margin:0; }
+        body {
+            font-family: 'Montserrat', sans-serif;
+            display:flex;
+            flex-direction: column;
+            align-items:center;
+            justify-content:flex-start;
+            min-height:100vh;
+            background:#c7dcd0;
+            color:#2e222f;
+            padding:20px 12px;
+            box-sizing:border-box;
+        }
+
+        /* title moved out of white area */
+        h1 {
+            font-size:20px;
+            margin: 0 0 12px 0;
+            color:#3e3546;
+            font-weight:700;
+        }
+
+        .sudoku-container {
+            position: relative;
+            width: calc(var(--cell-size) * 9);
+            background: #ffffff;
+            padding: 14px;
+            border-radius: 10px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+        }
+
+        header.topbar {
+            display:flex;
+            align-items:center;
+            justify-content:flex-start;
+            gap:8px;
+            margin-bottom:8px;
+        }
+        .top-controls {
+            display:flex;
+            align-items:center;
+            gap:8px;
+        }
+        .btn {
+            padding:6px 10px;
+            font-size:13px;
+            border-radius:6px;
+            border:none;
+            cursor:pointer;
+        }
+        .btn.primary { background:#7f708a; color:#fff; }
+        .btn.ghost { background:#fff; border:1px solid #9babb2; color:#3e3546; }
+        .btn.reset { background:#ab947a; color:#2e222f; }
+        select, input[type="range"] {
+            font-size:13px;
+            padding:6px 8px;
+            border-radius:6px;
+            border:1px solid #9babb2;
+            background:#fff;
+        }
+        .clue-count {
+            display:flex;
+            align-items:center;
+            gap:6px;
+            font-size:13px;
+            color:#3e3546;
+        }
+
+        /* gear button placed top-right inside container */
+        #gearButton {
+            position:absolute;
+            right:10px;
+            top:10px;
+            width:34px;
+            height:34px;
+            border-radius:6px;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            background:#f4f2f6;
+            border:1px solid #d6d0d9;
+            cursor:pointer;
+            box-shadow:0 1px 0 rgba(0,0,0,0.03);
+        }
+        #gearButton:hover { transform:translateY(-1px); }
+
+        /* Grid */
+        .grid {
+            box-sizing: border-box;
+            display:grid;
+            grid-template-columns: repeat(9, var(--cell-size));
+            grid-template-rows: repeat(9, var(--cell-size));
+            gap: var(--grid-gap);
+            border: 2px solid #000000;
+            border-radius:1px;
+            overflow:visible; /* outlines will show */
+            width: calc(var(--cell-size) * 9);
+        }
+        .cell {
+            box-sizing: border-box;
+            width: var(--cell-size);
+            height: var(--cell-size);
+            border: 1px solid #000000;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-size:30px;
+            background: #ffffff;
+            cursor:pointer;
+            outline: none;
+            transition: transform 0.18s, box-shadow 0.12s, background 0.18s;
+            padding:0;
+            -webkit-appearance: none;
+            position: relative;
+            user-select: none;
+            text-align:center;
+        }
+        .cell.given { font-weight:700; color:#2e222f; cursor:default; }
+        .cell.user { font-weight:400; color:#625565; }
+        .cell.selected {
+            transform: scale(1.25);
+            z-index:3;
+            box-shadow: 0 4px 14px rgba(127,112,138,0.12), inset 0 0 0 2px rgba(127,112,138,0.06);
+        }
+
+        /* block separators */
+        .cell:nth-child(3n) { border-right-width:4px; }
+        .cell:nth-child(n + 19):nth-child(-n + 27),
+        .cell:nth-child(n + 46):nth-child(-n + 54) {
+            border-bottom-width:4px;
+        }
+
+        /* status */
+        #status {
+            margin-top:8px;
+            font-size:14px;
+            font-weight:600;
+            color:#3e3546;
+            height:20px;
+        }
+
+        /* controls beneath grid */
+        .controls {
+            display:flex;
+            gap:12px;
+            margin-top:12px;
+            align-items:flex-start;
+        }
+        .left {
+            flex:1;
+            display:flex;
+            justify-content:center;
+        }
+        .right {
+            width:150px;
+            display:flex;
+            flex-direction:column;
+            gap:8px;
+        }
+
+        /* numpad */
+        .numpad {
+            display:grid;
+            grid-template-columns: repeat(3, 48px);
+            gap:8px;
+            align-items:center;
+            justify-content:center;
+            padding:2px;
+        }
+        .numpad-button {
+            width:48px;
+            height:48px;
+            border-radius:6px;
+            border:1px solid #9babb2;
+            background:#c7dcd0;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-size:18px;
+            cursor:pointer;
+            user-select:none;
+            transition: transform .08s, box-shadow .12s;
+        }
+        .numpad-button:hover { transform: translateY(-2px); }
+        .numpad-button.erase, .numpad-button.undo {
+            background:#966c6c;
+            color:#fff;
+        }
+        .numpad-button.erase:hover, .numpad-button.undo:hover { background:#6e2727; }
+
+        /* action buttons right */
+        .buttons .full {
+            padding:8px 10px;
+            font-size:14px;
+            border-radius:8px;
+            border:none;
+            background:#7f708a;
+            color:#fff;
+            cursor:pointer;
+        }
+        .buttons .compact {
+            padding:7px 8px;
+            font-size:13px;
+            border-radius:6px;
+            border:none;
+            background:#ab947a;
+            color:#2e222f;
+            cursor:pointer;
+        }
+        .buttons .danger { background:#b33831; color:#fff; }
+
+        /* options panel (floating) */
+        .options-panel {
+            position:absolute;
+            top:44px;
+            right:10px;
+            min-width:220px;
+            padding:14px 12px 12px 12px; /* extra top padding so close-x doesn't overlap content */
+            background:#fff;
+            border:1px solid #d9d6db;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+            border-radius:8px;
+            z-index:40;
+            display:none;
+        }
+        .options-panel .close-x {
+            position:absolute;
+            top:8px;
+            right:10px;
+            cursor:pointer;
+            background:transparent;
+            border:none;
+            font-size:16px;
+            line-height:1;
+        }
+        .options-panel .option-row {
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:8px;
+            margin:10px 0;
+        }
+        .options-panel .toggle {
+            padding:6px 8px;
+            border-radius:6px;
+            border:none;
+            cursor:pointer;
+            background:#ab947a;
+            color:#2e222f;
+        }
+        .options-panel .toggle.small { padding:6px; font-size:13px; }
+        .options-panel label { font-size:13px; color:#3e3546; display:flex; gap:8px; align-items:center; }
+
+        /* highlight styles (use subtle backgrounds + transitions) */
+        .rc-highlight {
+            background: rgba(127,112,138,0.12);
+            transition: background 0.18s;
+        }
+        .same-number {
+            background: rgba(35,144,99,0.24);
+            transition: background 0.18s;
+        }
+        .cell.invalid { background:#ffdddd !important; animation: shake 0.45s; }
+
+        /* animations and small tweaks */
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+            100% { transform: translateX(0); }
+        }
+
+        /* responsive */
+        @media (max-width:520px) {
+            :root{ --cell-size:38px; }
+            .sudoku-container { width: calc(var(--cell-size) * 9); padding:10px; }
+            #gearButton { right:6px; top:6px; width:32px; height:32px; }
+            .options-panel { right:6px; top:40px; min-width:180px; }
+            .right { width:120px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- title OUTSIDE white container -->
+    <h1>Sudoku Master</h1>
+
+    <div class="sudoku-container" id="container">
+        <header class="topbar">
+            <div class="top-controls" aria-hidden="false">
+                <button class="btn primary" id="newGameBtn" onclick="startNewGame()">New Game</button>
+
+                <label class="clue-count" style="align-items:center;">
+                    <span style="font-size:13px;color:#3e3546;">Difficulty</span>
+                    <select id="difficultySelect">
+                        <option value="easy">Easy</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="hard">Hard</option>
+                        <option value="veryHard">Very Hard</option>
+                        <option value="expert">Expert</option>
+                        <option value="insane">Insane</option>
+                    </select>
+                </label>
+
+                <button class="btn reset" onclick="resetBoard()">Reset</button>
+            </div>
+        </header>
+
+        <!-- gear button (only one icon for options) -->
+        <button id="gearButton" aria-label="Options" title="Options (toggle)" onclick="toggleOptions(event)">
+            ⚙️
+        </button>
+
+        <div id="status">Click "New Game" to start</div>
+
+        <div class="grid" id="grid" aria-label="Sudoku grid"></div>
+
+        <div class="controls" style="width:100%;box-sizing:border-box;">
+            <div class="left">
+                <div class="numpad" id="numpad" aria-label="Number pad"></div>
+            </div>
+            <div class="right buttons" role="group" aria-label="game actions" style="align-items:stretch;">
+                <button class="full" id="clueButton" onclick="getClue()">Hint (3 left)</button>
+                <button class="compact" onclick="checkBoard()">Check</button>
+                <button class="compact" id="solveBtn">Solve</button>
+                <!-- gear removed from here; single gear in corner controls options -->
+            </div>
+        </div>
+
+        <!-- floating options panel -->
+        <div class="options-panel" id="optionsPanel" aria-hidden="true">
+            <button class="close-x" aria-label="Close options" onclick="closeOptions()">✕</button>
+
+            <div class="option-row">
+                <span style="font-size:13px;color:#3e3546;">Auto-Check</span>
+                <button class="toggle small" id="autoCheck" onclick="toggleAutoCheck()">Auto-Check: On</button>
+            </div>
+
+            <div class="option-row">
+                <span style="font-size:13px;color:#3e3546;">Blend</span>
+                <button class="toggle small" id="blendMode" onclick="toggleBlend()">Blend: On</button>
+            </div>
+
+            <div class="option-row">
+                <span style="font-size:13px;color:#3e3546;">Randomize Colors</span>
+                <button class="toggle" onclick="randomizeColors()">Randomize</button>
+            </div>
+
+            <div class="option-row" style="align-items:center;">
+                <label style="margin:0;">
+                    <input type="checkbox" id="autoRandomize" checked onchange="toggleAutoRandomize()">
+                    <span style="font-size:13px;color:#3e3546;">Auto-randomize on New Game</span>
+                </label>
+            </div>
+            <!-- explanatory text removed per request -->
+        </div>
+    </div>
+
+    <script>
+        // Full palette from user
+        const BIG_PALETTE = [
+            '#2e222f', '#3e3546', '#625565', '#966c6c', '#ab947a', '#694f62', '#7f708a', '#9babb2', '#c7dcd0', '#ffffff',
+            '#6e2727', '#b33831', '#ea4f36', '#f57d4a', '#ae2334', '#e83b3b', '#fb6b1d', '#f79617', '#f9c22b',
+            '#7a3045', '#9e4539', '#cd683d', '#e6904e', '#fbb954', '#4c3e24', '#676633', '#a2a947', '#d5e04b', '#fbff86',
+            '#165a4c', '#239063', '#1ebc73', '#91db69', '#cddf6c', '#313638', '#374e4a', '#547e64', '#92a984', '#b2ba90',
+            '#0b5e65', '#0b8a8f', '#0eaf9b', '#30e1b9', '#8ff8e2', '#323353', '#484a77', '#4d65b4', '#4d9be6', '#8fd3ff',
+            '#45293f', '#6b3e75', '#905ea9', '#a884f3', '#eaaded', '#753c54', '#a24b6f', '#cf657f', '#ed8099',
+            '#831c5d', '#c32454', '#f04f78', '#f68181', '#fca790', '#fdcbb0'
+        ];
+
+        // Initial COLORS (index 1..9)
+        let COLORS = [
+            null,
+            BIG_PALETTE[10], BIG_PALETTE[11], BIG_PALETTE[12], BIG_PALETTE[13], BIG_PALETTE[14],
+            BIG_PALETTE[15], BIG_PALETTE[16], BIG_PALETTE[17], BIG_PALETTE[18]
+        ];
+
+        function isDark(hex) {
+            const rgb = parseInt(hex.slice(1), 16);
+            const r = (rgb >> 16) & 0xff;
+            const g = (rgb >> 8) & 0xff;
+            const b = (rgb >> 0) & 0xff;
+            const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+            return luma < 128;
+        }
+
+        function pos(row, col) { return row * 9 + col; }
+
+        // Sudoku engine
+        class Sudoku {
+            constructor() {
+                this.board = Array(81).fill(0);
+                this.solution = Array(81).fill(0);
+            }
+            isValid(board, row, col, num) {
+                for (let j=0;j<9;j++) if (board[pos(row,j)] === num) return false;
+                for (let i=0;i<9;i++) if (board[pos(i,col)] === num) return false;
+                const br = Math.floor(row/3)*3, bc = Math.floor(col/3)*3;
+                for (let i=0;i<3;i++) for (let j=0;j<3;j++) if (board[pos(br+i, bc+j)] === num) return false;
+                return true;
+            }
+            findEmpty(board) {
+                for (let i=0;i<81;i++) if (board[i] === 0) return [Math.floor(i/9), i%9];
+                return null;
+            }
+            solve(board) {
+                const empty = this.findEmpty(board);
+                if (!empty) return true;
+                const [r,c] = empty;
+                for (let n=1;n<=9;n++) {
+                    if (this.isValid(board, r, c, n)) {
+                        board[pos(r,c)] = n;
+                        if (this.solve(board)) return true;
+                        board[pos(r,c)] = 0;
+                    }
+                }
+                return false;
+            }
+            countSolutions(board) {
+                const temp = [...board];
+                let count = 0;
+                const recurse = () => {
+                    const empty = this.findEmpty(temp);
+                    if (!empty) { count++; return count > 1; }
+                    const [r,c] = empty;
+                    for (let n=1;n<=9;n++) {
+                        if (this.isValid(temp, r, c, n)) {
+                            temp[pos(r,c)] = n;
+                            if (recurse()) return true;
+                            temp[pos(r,c)] = 0;
+                        }
+                    }
+                    return false;
+                };
+                recurse();
+                return count;
+            }
+            shuffle(array) {
+                for (let i=array.length-1;i>0;i--) {
+                    const j = Math.floor(Math.random()*(i+1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+            generate() {
+                this.board = Array(81).fill(0);
+                for (let i=0;i<9;i+=3) {
+                    const nums = this.shuffle([1,2,3,4,5,6,7,8,9]);
+                    for (let j=0;j<3;j++) for (let k=0;k<3;k++) this.board[pos(i+j, i+k)] = nums[j*3 + k];
+                }
+                this.solve(this.board);
+                this.solution = [...this.board];
+            }
+            createPuzzle(clues) {
+                this.generate();
+                let puzzle = [...this.solution];
+                const positions = this.shuffle(Array.from({length:81},(_,i)=>i));
+                let removed = 0, targetRemove = 81 - clues;
+                for (let p of positions) {
+                    if (removed >= targetRemove) break;
+                    const temp = puzzle[p];
+                    if (temp === 0) continue;
+                    puzzle[p] = 0;
+                    if (this.countSolutions([...puzzle]) === 1) removed++;
+                    else puzzle[p] = temp;
+                }
+                this.board = puzzle;
+                return puzzle;
+            }
+        }
+
+        // Global state
+        let sudoku = new Sudoku();
+        let cells = [];
+        let currentBoard = '.'.repeat(81);
+        let solution = null;
+        let possibles = Array(9).fill().map(()=>Array(9).fill().map(()=>new Set([1,2,3,4,5,6,7,8,9])));
+        let selectedCell = null;
+        let clueUses = 3;
+        let maxClues = 3;
+        let history = [];
+        let autoCheck = true;    // default ON per your request
+        let blendMode = true;    // default ON per your request
+        let autoRandomize = true;
+
+        // build grid
+        function initGrid() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            cells = [];
+            for (let r=0;r<9;r++) {
+                for (let c=0;c<9;c++) {
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.inputMode = 'numeric';
+                    input.maxLength = 1;
+                    input.className = 'cell';
+                    input.dataset.row = r;
+                    input.dataset.col = c;
+                    input.autocomplete = 'off';
+                    input.spellcheck = false;
+                    input.addEventListener('focus', handleFocus);
+                    input.addEventListener('blur', handleBlur);
+                    input.addEventListener('input', handleInput);
+                    input.addEventListener('keydown', handleKeyDown);
+                    grid.appendChild(input);
+                    cells.push(input);
+                }
+            }
+        }
+
+        // keyboard navigation & numeric entry
+        function handleKeyDown(e) {
+            const cell = e.target;
+            const row = parseInt(cell.dataset.row,10);
+            const col = parseInt(cell.dataset.col,10);
+            if (e.key >= '1' && e.key <= '9') { return; } // default will input
+            if (e.key === 'Backspace' || e.key === 'Delete') {
+                e.preventDefault();
+                if (!cell.readOnly) {
+                    history.push(currentBoard);
+                    cell.value = '';
+                    cell.classList.remove('user','clue');
+                    handleInput({target:cell});
+                }
+                return;
+            }
+            if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Tab'].includes(e.key)) {
+                e.preventDefault();
+                let nr=row, nc=col;
+                if (e.key === 'ArrowLeft') nc = Math.max(0, col-1);
+                if (e.key === 'ArrowRight') nc = Math.min(8, col+1);
+                if (e.key === 'ArrowUp') nr = Math.max(0, row-1);
+                if (e.key === 'ArrowDown') nr = Math.min(8, row+1);
+                if (e.key === 'Tab') {
+                    nc = (col + 1) % 9;
+                    nr = row + Math.floor((col + 1) / 9);
+                    nr = nr % 9;
+                }
+                const idx = pos(nr,nc);
+                cells[idx].focus();
+            }
+        }
+
+        function handleFocus(e) {
+            if (selectedCell) selectedCell.classList.remove('selected');
+            selectedCell = e.target;
+            selectedCell.classList.add('selected');
+            updateHighlights();
+        }
+        
+function handleBlur(e) {
+    if (e.relatedTarget && (
+        e.relatedTarget.closest('#numpad') || 
+        e.relatedTarget.closest('.buttons') || 
+        e.relatedTarget.closest('#optionsPanel') || 
+        e.relatedTarget.closest('.top-controls')
+    )) {
+        // Keep selection and highlights active when focusing controls
+        return;
+    }
+    if (selectedCell) {
+        selectedCell.classList.remove('selected');
+    }
+    setTimeout(clearHighlights, 0);
+    selectedCell = null;
+}
+
+        function handleInput(e) {
+            history.push(currentBoard);
+            const el = e.target;
+            let val = el.value;
+            if (val && !/^[1-9]$/.test(val)) {
+                el.value = '';
+                return;
+            }
+            if (val) el.classList.add('user');
+            else el.classList.remove('user','clue');
+            updateBoardFromCells();
+            computeCandidates();
+            updateCellVisuals();
+            clearInvalid();
+            if (autoCheck) checkBoard();
+            updateStatus();
+            updateHighlights(); // update same-number highlighting
+        }
+
+        function updateBoardFromCells() {
+            const arr = cells.map(c => c.value || '.');
+            currentBoard = arr.join('');
+        }
+
+        function loadBoard(boardArr, given=[]) {
+            cells.forEach((cell,i) => {
+                const value = (boardArr[i] !== 0 && boardArr[i] !== '.' && boardArr[i] !== undefined) ? String(boardArr[i]) : '';
+                cell.value = value;
+                if (given.includes(i)) {
+                    cell.classList.add('given');
+                    cell.classList.remove('user');
+                    cell.readOnly = true;
+                } else {
+                    cell.classList.remove('given');
+                    cell.readOnly = false;
+                    if (cell.value) cell.classList.add('user');
+                    else cell.classList.remove('user','clue');
+                }
+                cell.style.background = '';
+                cell.style.color = '';
+            });
+            updateBoardFromCells();
+            computeCandidates();
+            updateCellVisuals();
+            updateStatus();
+        }
+
+        // handleDifficultyChange removed custom behavior; kept for future if needed
+        function handleDifficultyChange() {
+            // no-op now (no custom option)
+        }
+
+        // Start New Game - map presets to clue ranges
+        function startNewGame() {
+            const select = document.getElementById('difficultySelect');
+            let clueCount;
+            const v = select.value;
+            if (v === 'easy') clueCount = Math.floor(Math.random() * 5) + 36;         // 36-40
+            else if (v === 'medium') clueCount = Math.floor(Math.random() * 6) + 30;  // 30-35
+            else if (v === 'hard') clueCount = Math.floor(Math.random() * 5) + 25;    // 25-29
+            else if (v === 'veryHard') clueCount = Math.floor(Math.random() * 3) + 22; // 22-24
+            else if (v === 'expert') clueCount = Math.floor(Math.random() * 4) + 18;  // 18-21
+            else if (v === 'insane') clueCount = Math.floor(Math.random() * 6) + 13;  // 13-18
+            else clueCount = Math.floor(Math.random() * 6) + 25;                      // fallback
+
+            sudoku = new Sudoku();
+            const puzzle = sudoku.createPuzzle(clueCount);
+            solution = sudoku.solution.map(n => n.toString()).join('');
+            const given = [];
+            puzzle.forEach((n,i)=>{ if (n!==0) given.push(i); });
+            loadBoard(puzzle, given);
+            clueUses = maxClues;
+            updateClueButton();
+            history = [];
+            if (autoRandomize) randomizeColors();
+            document.getElementById('status').textContent = `New ${select.value} game — ${clueCount} clues`;
+            document.getElementById('status').style.color = '#3e3546';
+        }
+
+        function getClue() {
+            if (clueUses <= 0) return;
+            history.push(currentBoard);
+            let minPoss = Infinity;
+            let cluePos = null;
+            for (let r=0;r<9;r++) for (let c=0;c<9;c++) {
+                if (currentBoard[pos(r,c)] === '.') {
+                    const s = possibles[r][c].size;
+                    if (s < minPoss) { minPoss = s; cluePos = [r,c]; }
+                }
+            }
+            if (cluePos) {
+                const [r,c] = cluePos;
+                const correctNum = sudoku.solution[pos(r,c)];
+                cells[pos(r,c)].value = correctNum;
+                cells[pos(r,c)].classList.add('clue','user');
+                updateBoardFromCells();
+                computeCandidates();
+                updateCellVisuals();
+                clueUses--;
+                updateClueButton();
+                updateHighlights();
+            }
+        }
+
+        function updateClueButton() {
+            const btn = document.getElementById('clueButton');
+            btn.textContent = `Hint (${clueUses} left)`;
+            btn.disabled = clueUses <= 0;
+        }
+
+        function undo() {
+            if (history.length === 0) return;
+            currentBoard = history.pop();
+            const arr = currentBoard.split('').map(c => c === '.' ? 0 : parseInt(c));
+            loadBoard(arr);
+        }
+
+        function toggleAutoCheck() {
+            autoCheck = !autoCheck;
+            document.getElementById('autoCheck').textContent = `Auto-Check: ${autoCheck ? 'On' : 'Off'}`;
+            if (autoCheck) checkBoard();
+        }
+
+        function toggleBlend() {
+            blendMode = !blendMode;
+            document.getElementById('blendMode').textContent = `Blend: ${blendMode ? 'On' : 'Off'}`;
+            updateCellVisuals();
+        }
+
+        function randomizeColors() {
+            const shuffled = [...BIG_PALETTE].sort(()=>0.5 - Math.random());
+            COLORS = [null, ...shuffled.slice(0,9)];
+            updateCellVisuals();
+        }
+
+        function toggleAutoRandomize() {
+            autoRandomize = document.getElementById('autoRandomize').checked;
+        }
+
+        // Numpad
+function initNumpad() {
+    const numpad = document.getElementById('numpad');
+    numpad.innerHTML = '';
+    for (let i=1;i<=9;i++) {
+        const btn = document.createElement('button');
+        btn.className = 'numpad-button';
+        btn.textContent = i;
+        btn.onclick = () => {
+            if (selectedCell && !selectedCell.readOnly) {
+                history.push(currentBoard);
+                selectedCell.value = i;
+                selectedCell.classList.add('user');
+                handleInput({target:selectedCell});
+            }
+        };
+        numpad.appendChild(btn);
+    }
+    const undoBtn = document.createElement('button');
+    undoBtn.className = 'numpad-button undo';
+    undoBtn.textContent = '⟲';
+    undoBtn.title = 'Undo';
+    undoBtn.onclick = undo;
+    numpad.appendChild(undoBtn);
+
+    const erase = document.createElement('button');
+    erase.className = 'numpad-button erase';
+    erase.textContent = 'X';
+    erase.onclick = () => {
+        if (selectedCell && !selectedCell.readOnly) {
+            history.push(currentBoard);
+            selectedCell.value = '';
+            selectedCell.classList.remove('user','clue');
+            handleInput({target:selectedCell});
+        }
+    };
+    numpad.appendChild(erase);
+}
+
+        function checkBoard() {
+            clearInvalid();
+            const conflicts = findConflicts();
+            if (conflicts.length > 0) {
+                conflicts.forEach(p => cells[p].classList.add('invalid'));
+                document.getElementById('status').textContent = 'Conflicts found!';
+                document.getElementById('status').style.color = '#6e2727';
+            } else {
+                document.getElementById('status').textContent = 'No conflicts.';
+                document.getElementById('status').style.color = '#3e3546';
+            }
+        }
+
+        function findConflicts() {
+            const conflicts = [];
+            const boardArr = currentBoard.split('');
+            for (let i=0;i<9;i++) {
+                conflicts.push(...checkUnit(boardArr, getRow(i)));
+                conflicts.push(...checkUnit(boardArr, getCol(i)));
+                conflicts.push(...checkUnit(boardArr, getBox(i)));
+            }
+            return [...new Set(conflicts)];
+        }
+        function checkUnit(board, indices) {
+            const seen = {}; const dups = [];
+            indices.forEach(idx=>{
+                const val = board[idx];
+                if (val !== '.') {
+                    if (seen[val]) { dups.push(idx); dups.push(seen[val]); }
+                    else seen[val] = idx;
+                }
+            });
+            return dups;
+        }
+        function getRow(r) { return Array.from({length:9},(_,c)=>pos(r,c)); }
+        function getCol(c) { return Array.from({length:9},(_,r)=>pos(r,c)); }
+        function getBox(b) {
+            const sr = Math.floor(b/3)*3, sc = (b%3)*3; const out = [];
+            for (let i=0;i<3;i++) for (let j=0;j<3;j++) out.push(pos(sr+i, sc+j));
+            return out;
+        }
+
+        function clearInvalid() { cells.forEach(c=>c.classList.remove('invalid')); }
+
+        // Solve with confirmation to avoid misclicks
+        function solveBoard() {
+            if (!confirm('Are you sure you want to solve the puzzle? This will fill the board.')) return;
+            const arr = currentBoard.split('').map(c => c === '.' ? 0 : parseInt(c));
+            if (sudoku.solve(arr)) {
+                loadBoard(arr);
+                document.getElementById('status').textContent = 'Solved!';
+                document.getElementById('status').style.color = '#239063';
+            } else {
+                document.getElementById('status').textContent = 'Unsolvable!';
+                document.getElementById('status').style.color = '#6e2727';
+            }
+        }
+        // wire solve button to new confirm solve
+        document.addEventListener('DOMContentLoaded', ()=> {
+            const solveBtn = document.getElementById('solveBtn');
+            if (solveBtn) solveBtn.addEventListener('click', solveBoard);
+        });
+
+        function resetBoard() {
+            history.push(currentBoard);
+            cells.forEach(cell=>{
+                if (!cell.classList.contains('given')) {
+                    cell.value = '';
+                    cell.classList.remove('user','clue');
+                }
+            });
+            updateBoardFromCells();
+            computeCandidates();
+            updateCellVisuals();
+            clearInvalid();
+            updateStatus();
+            updateHighlights();
+        }
+
+        function updateStatus() {
+            const status = document.getElementById('status');
+            if (currentBoard.indexOf('.') === -1) {
+                if (solution && currentBoard === solution) {
+                    status.textContent = 'Solved correctly!';
+                    status.style.color = '#239063';
+                } else {
+                    checkBoard();
+                }
+            } else {
+                status.textContent = 'Keep solving...';
+                status.style.color = '#3e3546';
+            }
+        }
+
+        // Candidates
+        function computeCandidates() {
+            possibles = Array(9).fill().map(()=>Array(9).fill().map(()=>new Set([1,2,3,4,5,6,7,8,9])));
+            for (let r=0;r<9;r++) for (let c=0;c<9;c++) {
+                const ch = currentBoard[pos(r,c)];
+                if (ch !== '.') {
+                    const v = parseInt(ch);
+                    eliminateInRow(r,v);
+                    eliminateInCol(c,v);
+                    eliminateInBox(Math.floor(r/3)*3 + Math.floor(c/3), v);
+                }
+            }
+        }
+        function eliminateInRow(row,num) { for (let c=0;c<9;c++) possibles[row][c].delete(num); }
+        function eliminateInCol(col,num) { for (let r=0;r<9;r++) possibles[r][col].delete(num); }
+        function eliminateInBox(box,num) {
+            const sr = Math.floor(box/3)*3, sc = (box%3)*3;
+            for (let i=0;i<3;i++) for (let j=0;j<3;j++) possibles[sr+i][sc+j].delete(num);
+        }
+
+        function isAdjacentToSolved(r,c) {
+            const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+            for (let [dr,dc] of dirs) {
+                const nr = r+dr, nc = c+dc;
+                if (nr>=0 && nr<9 && nc>=0 && nc<9) {
+                    if (currentBoard[pos(nr,nc)] !== '.') return true;
+                }
+            }
+            return false;
+        }
+
+        function blendColors(colors) {
+            let r=0,g=0,b=0;
+            colors.forEach(hex=>{
+                const rgb = parseInt(hex.slice(1),16);
+                r += (rgb>>16)&0xff;
+                g += (rgb>>8)&0xff;
+                b += (rgb)&0xff;
+            });
+            r = Math.floor(r/colors.length); g = Math.floor(g/colors.length); b = Math.floor(b/colors.length);
+            return `#${((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}`;
+        }
+
+        function updateCellVisuals() {
+            cells.forEach((cell,i)=>{
+                const r = Math.floor(i/9), c = i%9;
+                const valStr = cell.value;
+                if (valStr) {
+                    const val = parseInt(valStr);
+                    const color = (COLORS[val] || '#ffffff');
+                    cell.style.background = color;
+                    cell.style.color = isDark(color) ? '#fff' : '#2e222f';
+                } else {
+                    if (isAdjacentToSolved(r,c)) {
+                        const poss = possibles[r][c];
+                        if (poss.size === 0) {
+                            cell.style.background = '#ffdddd';
+                        } else {
+                            const sorted = [...poss].sort((a,b)=>a-b);
+                            if (blendMode) {
+                                const blendHex = blendColors(sorted.map(n=>COLORS[n]));
+                                cell.style.background = blendHex;
+                            } else {
+                                const percent = 100 / sorted.length;
+                                const gradients = [];
+                                for (let j=0;j<sorted.length;j++) {
+                                    const start = j * percent;
+                                    gradients.push(`${COLORS[sorted[j]]} ${start}%, ${COLORS[sorted[j]]} ${start + percent}%`);
+                                }
+                                cell.style.background = `linear-gradient(to right, ${gradients.join(', ')})`;
+                            }
+                        }
+                    } else {
+                        cell.style.background = '#ffffff';
+                    }
+                    cell.style.color = '#2e222f';
+                }
+            });
+        }
+
+        function updateClueCount(val) { document.getElementById('clueCount').innerText = val; }
+
+        // Highlight logic: row/col & same-number
+        function updateHighlights() {
+            clearHighlights();
+            if (!selectedCell) return;
+            const r = parseInt(selectedCell.dataset.row,10);
+            const c = parseInt(selectedCell.dataset.col,10);
+            // highlight row/col
+            for (let i=0;i<9;i++) {
+                const eRow = cells[pos(r,i)];
+                const eCol = cells[pos(i,c)];
+                if (eRow) eRow.classList.add('rc-highlight');
+                if (eCol) eCol.classList.add('rc-highlight');
+            }
+            // selected cell strong
+            selectedCell.classList.add('selected');
+            // highlight same-number if any digit present
+            const val = selectedCell.value;
+            if (val && /^[1-9]$/.test(val)) {
+                cells.forEach(cell=>{
+                    if (cell.value === val && cell !== selectedCell) cell.classList.add('same-number');
+                });
+            }
+        }
+        function clearHighlights() {
+            cells.forEach(cell => {
+                cell.classList.remove('rc-highlight','same-number');
+                // keep selected class only on focused element, else remove
+                if (cell !== document.activeElement) cell.classList.remove('selected');
+            });
+        }
+
+        // Options panel behavior (single gear)
+        const gearButton = document.getElementById('gearButton');
+        const optionsPanel = document.getElementById('optionsPanel');
+
+        function toggleOptions(e) {
+            e.stopPropagation();
+            const panel = document.getElementById('optionsPanel');
+            const visible = panel.style.display === 'block';
+            panel.style.display = visible ? 'none' : 'block';
+            panel.setAttribute('aria-hidden', visible ? 'true' : 'false');
+            // focus first actionable element in panel
+            if (!visible) {
+                setTimeout(()=> {
+                    const el = panel.querySelector('button.toggle') || panel.querySelector('input');
+                    if (el) el.focus();
+                }, 0);
+            }
+        }
+        function closeOptions() {
+            optionsPanel.style.display = 'none';
+            optionsPanel.setAttribute('aria-hidden','true');
+        }
+
+        // clicking outside closes options
+        document.addEventListener('mousedown', (e) => {
+            const panel = document.getElementById('optionsPanel');
+            const gear = document.getElementById('gearButton');
+            if (!panel) return;
+            if (panel.style.display !== 'block') return;
+            const inside = e.target.closest('#optionsPanel') || e.target.closest('#gearButton');
+            if (!inside) closeOptions();
+        });
+        // Esc closes panel
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeOptions();
+                // also blur selected cell if desired
+                if (document.activeElement && document.activeElement.classList.contains('cell')) {
+                    document.activeElement.blur();
+                }
+            }
+            // Ctrl+Z or ⌘+Z undo (QoL)
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                undo();
+            }
+        });
+
+        // initialize UI + defaults
+        initGrid();
+        initNumpad();
+        // set initial labels for toggles (Auto-check & Blend ON)
+        document.getElementById('autoCheck').textContent = `Auto-Check: ${autoCheck ? 'On' : 'Off'}`;
+        document.getElementById('blendMode').textContent = `Blend: ${blendMode ? 'On' : 'Off'}`;
+        updateStatus();
+        updateClueButton();
+        // no custom difficulty handling required
+
+        // Prevent gear button clicks from bubbling
+        gearButton.addEventListener('click', (e)=> e.stopPropagation());
+
+    </script>
+</body>
+</html>
